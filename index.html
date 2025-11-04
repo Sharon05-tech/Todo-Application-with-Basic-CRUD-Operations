@@ -1,0 +1,148 @@
+{
+  "name": "todo-backend",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "mongoose": "^7.5.0",
+    "cors": "^2.8.5",
+    "body-parser": "^1.20.2"
+  }
+}
+const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
+const bodyParser = require("body-parser");
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// MongoDB connection
+mongoose.connect("mongodb://127.0.0.1:27017/todoapp", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true
+})
+.then(() => console.log("MongoDB connected"))
+.catch(err => console.log(err));
+
+const todoSchema = new mongoose.Schema({
+  task: String,
+  completed: { type: Boolean, default: false }
+});
+
+const Todo = mongoose.model("Todo", todoSchema);
+
+app.use(cors());
+app.use(bodyParser.json());
+
+// Routes
+app.get("/todos", async (req, res) => {
+  const todos = await Todo.find();
+  res.json(todos);
+});
+
+app.post("/todos", async (req, res) => {
+  const newTodo = new Todo(req.body);
+  await newTodo.save();
+  res.json(newTodo);
+});
+
+app.put("/todos/:id", async (req, res) => {
+  const updatedTodo = await Todo.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  res.json(updatedTodo);
+});
+
+app.delete("/todos/:id", async (req, res) => {
+  await Todo.findByIdAndDelete(req.params.id);
+  res.json({ message: "Todo deleted" });
+});
+
+app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+{
+  "name": "todo-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-scripts": "5.0.1",
+    "axios": "^1.4.0"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build"
+  }
+}
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+
+const API_URL = "http://localhost:5000/todos";
+
+function App() {
+  const [todos, setTodos] = useState([]);
+  const [task, setTask] = useState("");
+
+  useEffect(() => {
+    fetchTodos();
+  }, []);
+
+  const fetchTodos = async () => {
+    const res = await axios.get(API_URL);
+    setTodos(res.data);
+  };
+
+  const addTodo = async () => {
+    if (task.trim() === "") return;
+    await axios.post(API_URL, { task });
+    setTask("");
+    fetchTodos();
+  };
+
+  const toggleComplete = async (id, completed) => {
+    await axios.put(`${API_URL}/${id}`, { completed: !completed });
+    fetchTodos();
+  };
+
+  const deleteTodo = async (id) => {
+    await axios.delete(`${API_URL}/${id}`);
+    fetchTodos();
+  };
+
+  return (
+    <div style={{ textAlign: "center", marginTop: "50px" }}>
+      <h1>Todo Application</h1>
+      <input
+        type="text"
+        value={task}
+        onChange={(e) => setTask(e.target.value)}
+        placeholder="Enter task"
+      />
+      <button onClick={addTodo}>Add</button>
+
+      <ul style={{ listStyle: "none", padding: 0 }}>
+        {todos.map(todo => (
+          <li key={todo._id} style={{ margin: "10px 0" }}>
+            <span
+              onClick={() => toggleComplete(todo._id, todo.completed)}
+              style={{ textDecoration: todo.completed ? "line-through" : "none", cursor: "pointer" }}
+            >
+              {todo.task}
+            </span>
+            <button onClick={() => deleteTodo(todo._id)} style={{ marginLeft: "10px" }}>Delete</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default App;
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
